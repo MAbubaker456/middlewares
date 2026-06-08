@@ -1,58 +1,64 @@
 const express = require("express");
 const app = express();
+const jwt = require("jsonwebtoken");
+app.use(express.json());
 
-let reqCount = 0;
+const SECRET_KEY = "i love baddies";
+let users = [{ username: "ayman pookie boss", password: "old city baddie" }];
 
-function rateLimiter(req, res, next) {
-  reqCount++;
-
-  if (reqCount < 6) {
+const auth = (req, res, next) => {
+  const token = req.headers.token;
+  const userfound = jwt.verify(token, SECRET_KEY);
+  if (userfound.username) {
+    req.username = userfound.username;
     next();
   } else {
-    res.json("limit reached ");
+    res.status(200).json({ msg: "invalid token " });
   }
-}
+};
 
-function authentication(req, res, next) {
-  let token = req.headers.authentication;
-  if (token == "mohammed") {
-    next();
+app.post("/signup", (req, res) => {
+  const { username, password } = req.body;
+  users.push({ username: username, password: password });
+  res.status(200).json({ msg: "user signup successfully" });
+});
+
+app.post("/signin", (req, res) => {
+  const { username, password } = req.body;
+  let userfound = null;
+  userfound = users.find((u) => {
+    if (u.username == username && u.password == password) {
+      return true;
+    }
+  });
+  if (userfound) {
+    const token = jwt.sign({ username: userfound.username }, SECRET_KEY);
+    res
+      .status(200)
+      .json({ msg: "token generated successfully ", token: token });
   } else {
-    res.json("invalid token");
+    res.status(200).json({ msg: "invalid username or password " });
   }
-}
+});
 
-function loggerMiddleWare(req, res, next) {
-  console.log(`request type ${req.method}`);
-  console.log(`request route ${req.url}`);
-  console.log(`request time ${new Date().toISOString()}`);
-  next();
-}
+app.get("/me", auth, (req, res) => {
+  const username = req.username;
 
-app.use(loggerMiddleWare);
-app.use(authentication);
-app.use(rateLimiter);
+  const userobj = users.find((u) => {
+    return u.username === username;
+  });
 
-app.get("/calculater/:operation/:a/:b", (req, res) => {
-  const { operation, a, b } = req.params;
-  let result;
-  switch (operation) {
-    case "add":
-      result = parseFloat(a) + parseFloat(b);
-      break;
-    case "sub":
-      result = parseFloat(a) - parseFloat(b);
-      break;
-    case "mul":
-      result = parseFloat(a) * parseFloat(b);
-      break;
-    case "div":
-      result = parseFloat(a) / parseFloat(b);
-      break;
-    default:
-      result = "invalid operator";
+  if (!userobj) {
+    return res.status(404).json({
+      msg: "user not found",
+    });
   }
-  res.json(result).status(200);
+
+  res.status(200).json({
+    msg: "found user",
+    username: userobj.username,
+    password: userobj.password,
+  });
 });
 
 const port = 8080;
